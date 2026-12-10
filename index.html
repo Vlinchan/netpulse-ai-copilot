@@ -10,34 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <style>
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #070a11;
-      color: #f1f5f9;
-      background-image:
-        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-      background-size: 40px 40px;
-    }
-    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
-    .noc-card {
-      background: rgba(14, 19, 32, 0.84);
-      border: 1px solid rgba(148, 163, 184, 0.14);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-    }
-    .noc-card:hover { border-color: rgba(56, 189, 248, 0.28); }
-    @keyframes pulseSoft {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(1.25); }
-    }
-    .pulse-dot { animation: pulseSoft 1.8s ease-in-out infinite; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #070a11; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #06b6d4; }
-  </style>
+  <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body class="min-h-screen antialiased selection:bg-cyan-500/30">
   <!-- TOP NOC NAVBAR -->
@@ -50,7 +23,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-sm sm:text-base tracking-tight truncate">NetPulse AI</h1>
-            <span class="hidden sm:inline-block font-mono-code text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/25">AIOps v1.0</span>
+            <span class="hidden sm:inline-block font-mono-code text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/25">AIOps v2.0</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate">Network &amp; IT Incident Copilot</p>
         </div>
@@ -68,6 +41,13 @@
           <i data-lucide="sparkles" class="w-3.5 h-3.5 text-cyan-400"></i>
           <span id="ai-mode-badge">Built-in Engine</span>
         </button>
+
+        <a href="./scripts/netpulse-probe.ps1" download
+           class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800/80 text-slate-200 border border-slate-700 hover:border-emerald-500/60 transition-colors"
+           title="Download Windows PowerShell diagnostic collector">
+          <i data-lucide="terminal-square" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span>Probe.ps1</span>
+        </a>
 
         <button id="export-report-btn" type="button"
                 class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800/80 text-slate-200 border border-slate-700 hover:border-cyan-500/60 transition-colors">
@@ -87,7 +67,7 @@
         </div>
         <div>
           <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-200">Fault Injection Simulator</h2>
-          <p class="text-[11px] text-slate-400">Trigger realistic IT/network outages to test live telemetry and AI root-cause triage.</p>
+          <p class="text-[11px] text-slate-400">Trigger realistic outages to watch the topology map, live telemetry, and AI Copilot react.</p>
         </div>
       </div>
 
@@ -141,8 +121,22 @@
 
     <!-- MAIN WORKSPACE GRID -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <!-- LEFT 7 COLS: CHART, FLEET, INCIDENT LOG -->
+      <!-- LEFT 7 COLS -->
       <div class="lg:col-span-7 space-y-6">
+        <!-- Interactive Live Network Topology Map -->
+        <section class="noc-card rounded-2xl p-5">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-semibold">Live Network Topology Map</h2>
+              <p class="text-[11px] text-slate-400">Click any node on the canvas to inspect &amp; run AI diagnostics</p>
+            </div>
+            <span class="font-mono-code text-[11px] text-emerald-400">L2 / L3 LIVE</span>
+          </div>
+          <div id="topology-wrap" class="relative w-full h-64 rounded-xl overflow-hidden bg-slate-950/90 border border-slate-800 cursor-pointer">
+            <canvas id="topology-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </section>
+
         <!-- Real-Time Telemetry Chart -->
         <section class="noc-card rounded-2xl p-5">
           <div class="flex items-center justify-between gap-2 mb-4">
@@ -162,13 +156,11 @@
           <div class="flex items-center justify-between gap-2 mb-4">
             <div>
               <h2 class="text-sm font-semibold">Monitored Infrastructure Fleet</h2>
-              <p class="text-[11px] text-slate-400">Click any node to send its live state directly to the AI Copilot</p>
+              <p class="text-[11px] text-slate-400">Click any node card to send its telemetry to the AI Copilot</p>
             </div>
             <span class="font-mono-code text-[11px] text-slate-400">VLAN 10 / 20</span>
           </div>
-          <div id="fleet-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <!-- Rendered by JS -->
-          </div>
+          <div id="fleet-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
         </section>
 
         <!-- Incident Queue -->
@@ -180,43 +172,36 @@
             </div>
             <button id="clear-resolved-btn" type="button" class="text-[11px] text-slate-400 hover:text-cyan-400 transition-colors">Clear Resolved</button>
           </div>
-          <div id="incident-list" class="space-y-2.5">
-            <!-- Rendered by JS -->
-          </div>
+          <div id="incident-list" class="space-y-2.5"></div>
         </section>
       </div>
 
       <!-- RIGHT 5 COLS: AI INCIDENT COPILOT -->
       <aside class="lg:col-span-5 noc-card rounded-2xl p-5 lg:sticky lg:top-20 space-y-4">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-cyan-500/15 text-cyan-400 flex items-center justify-center">
-              <i data-lucide="bot" class="w-4 h-4"></i>
-            </div>
-            <div>
-              <h2 class="text-sm font-semibold">AI Incident Copilot</h2>
-              <p class="text-[11px] text-slate-400">Root cause, triage steps &amp; CLI fix commands</p>
-            </div>
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-cyan-500/15 text-cyan-400 flex items-center justify-center">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-semibold">AI Incident Copilot</h2>
+            <p class="text-[11px] text-slate-400">Root cause, triage steps &amp; CLI fix commands</p>
           </div>
         </div>
 
-        <!-- Copilot Mode Tabs -->
         <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-medium">
           <button id="tab-log-btn" type="button" class="py-2 rounded-lg bg-cyan-500 text-slate-950 font-semibold transition-colors">Log / CLI Analyzer</button>
           <button id="tab-quick-btn" type="button" class="py-2 rounded-lg text-slate-400 hover:text-slate-200 transition-colors">Quick Symptom</button>
         </div>
 
-        <!-- Sample Log Pills -->
         <div id="sample-logs-bar" class="flex flex-wrap gap-1.5">
           <button type="button" data-sample="ping" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-800/90 text-slate-300 border border-slate-700 hover:border-cyan-500/60">Sample: Ping Loss</button>
           <button type="button" data-sample="dns" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-800/90 text-slate-300 border border-slate-700 hover:border-cyan-500/60">Sample: DNS Fail</button>
           <button type="button" data-sample="dhcp" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-800/90 text-slate-300 border border-slate-700 hover:border-cyan-500/60">Sample: APIPA 169.254</button>
         </div>
 
-        <!-- Input Area -->
         <div class="space-y-2.5">
           <textarea id="copilot-input" rows="5"
-                    placeholder="Paste real ping, tracert, ipconfig, switch logs, or describe an IT issue (e.g., 'Workstations getting 169.254.x.x IP and cannot reach internet')..."
+                    placeholder="Paste output from scripts/netpulse-probe.ps1, ping, tracert, ipconfig, or describe an IT issue..."
                     class="w-full rounded-xl bg-slate-950/90 border border-slate-800 p-3 text-xs font-mono-code text-slate-200 placeholder:text-slate-500 outline-none focus:border-cyan-500 resize-none"></textarea>
 
           <button id="run-copilot-btn" type="button"
@@ -226,12 +211,11 @@
           </button>
         </div>
 
-        <!-- Copilot Structured Output -->
         <div id="copilot-output" class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-4 min-h-[260px]">
           <div class="flex flex-col items-center justify-center text-center py-8 text-slate-400 space-y-2">
             <i data-lucide="terminal" class="w-7 h-7 text-cyan-500/70"></i>
             <p class="text-xs font-medium text-slate-300">Ready for Triage</p>
-            <p class="text-[11px] max-w-xs">Click any fault button above, pick a fleet node, or paste real CLI logs to get an instant root-cause diagnosis and copy-ready commands.</p>
+            <p class="text-[11px] max-w-xs">Click any node on the Topology Map, inject a fault, or paste real CLI output from <code>netpulse-probe.ps1</code>.</p>
           </div>
         </div>
       </aside>
@@ -252,7 +236,7 @@
       </div>
 
       <p class="text-xs text-slate-400 leading-relaxed">
-        Enter your free Google AI Studio Gemini API key to enable live LLM log analysis. Your key is saved <strong class="text-slate-200">only in your browser</strong> (<code class="text-cyan-300">localStorage</code>) and never uploaded to GitHub. Leave blank to use the built-in offline AIOps engine.
+        Enter your free Google AI Studio Gemini API key to enable live LLM log analysis. Your key is stored <strong class="text-slate-200">only in your browser</strong> (<code class="text-cyan-300">localStorage</code>) and never committed to GitHub.
       </p>
 
       <div>
@@ -276,619 +260,7 @@
     </div>
   </div>
 
-  <script>
-    // =========================================================================
-    // STATE & INFRASTRUCTURE FLEET MODEL
-    // =========================================================================
-    const NODES = [
-      { id: 'CORE-RTR-01', name: 'Core Gateway Router', ip: '192.168.1.1', role: 'WAN / Routing', status: 'healthy', latency: 4, loss: 0 },
-      { id: 'SW-DIST-02', name: '24-Port Managed Switch', ip: '192.168.1.2', role: 'Access Switching', status: 'healthy', latency: 6, loss: 0 },
-      { id: 'DNS-PRI-01', name: 'Internal DNS / AD', ip: '192.168.1.10', role: 'Name Resolution', status: 'healthy', latency: 8, loss: 0 },
-      { id: 'DHCP-SRV-01', name: 'DHCP & VLAN Pool', ip: '192.168.1.11', role: 'IP Allocation', status: 'healthy', latency: 7, loss: 0 },
-      { id: 'WS-ENG-14', name: 'Engineering Workstation', ip: '192.168.10.42', role: 'Enterprise Floor', status: 'healthy', latency: 14, loss: 0.1 },
-      { id: 'SIM-RIG-03', name: 'High-Perf Gaming Rig', ip: '192.168.20.15', role: 'LAN Arena / Sim', status: 'healthy', latency: 12, loss: 0 }
-    ];
-
-    const SAMPLE_LOGS = {
-      ping: `Pinging 8.8.8.8 with 32 bytes of data:\nReply from 8.8.8.8: bytes=32 time=248ms TTL=116\nRequest timed out.\nRequest timed out.\nReply from 8.8.8.8: bytes=32 time=312ms TTL=116\nPackets: Sent = 4, Received = 2, Lost = 2 (50% loss)`,
-      dns: `nslookup google.com 192.168.1.10\nDNS request timed out.\n    timeout was 2 seconds.\nServer:  UnKnown\nAddress:  192.168.1.10\n*** Request to UnKnown timed-out`,
-      dhcp: `Ethernet adapter Ethernet:\n   Autoconfiguration IPv4 Address. . : 169.254.112.48(Preferred)\n   Subnet Mask . . . . . . . . . . . : 255.255.0.0\n   Default Gateway . . . . . . . . . : `
-    };
-
-    const state = {
-      streaming: true,
-      apiKey: '',
-      incidents: [],
-      resolvedDurationsSec: [],
-      chartLabels: [],
-      latencySeries: [],
-      lossSeries: [],
-      telemetryTimer: null,
-      chart: null
-    };
-
-    // =========================================================================
-    // HELPERS: TOAST & CLIPBOARD
-    // =========================================================================
-    let toastTimer = null;
-    function showToast(msg) {
-      const t = document.getElementById('toast');
-      const m = document.getElementById('toast-msg');
-      if (!t || !m) return;
-      m.textContent = msg;
-      t.classList.remove('opacity-0', 'translate-y-3');
-      t.classList.add('opacity-100', 'translate-y-0');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        t.classList.add('opacity-0', 'translate-y-3');
-        t.classList.remove('opacity-100', 'translate-y-0');
-      }, 2400);
-    }
-
-    function copyText(str, label = 'Copied to clipboard!') {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(str).then(() => showToast(label)).catch(() => fallbackCopy(str, label));
-      } else {
-        fallbackCopy(str, label);
-      }
-    }
-
-    function fallbackCopy(str, label) {
-      const ta = document.createElement('textarea');
-      ta.value = str;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); showToast(label); } catch (_) {}
-      document.body.removeChild(ta);
-    }
-
-    // =========================================================================
-    // BUILT-IN AIOPS DIAGNOSTIC ENGINE + LIVE GEMINI API
-    // =========================================================================
-    function runLocalDiagnostic(inputText) {
-      const q = inputText.toLowerCase();
-
-      if (q.includes('dns') || q.includes('nslookup') || q.includes('name resolution') || q.includes('dns-pri-01')) {
-        return {
-          severity: 'P1 CRITICAL',
-          title: 'Internal DNS Resolution Failure',
-          rootCause: 'Primary DNS server (192.168.1.10) is timing out or unreachable on UDP/TCP port 53, causing hostnames to fail even though raw IP routing may still be up.',
-          steps: [
-            'Verify whether raw IP connectivity works (ping 8.8.8.8) to isolate DNS from WAN outage.',
-            'Check DNS Server service status on 192.168.1.10 and inspect forwarder settings (8.8.8.8 / 1.1.1.1).',
-            'Flush stale client resolver caches and temporarily test fallback DNS on affected endpoints.'
-          ],
-          commands: [
-            { label: 'Flush Windows DNS Cache', cmd: 'ipconfig /flushdns' },
-            { label: 'Test Upstream Resolver', cmd: 'nslookup google.com 1.1.1.1' },
-            { label: 'Verify Port 53 Reachability', cmd: 'Test-NetConnection -ComputerName 192.168.1.10 -Port 53' }
-          ],
-          prevention: 'Configure secondary redundant DNS (e.g., 192.168.1.12 or 1.1.1.1) in your DHCP scope options so a single resolver crash never drops internet access.'
-        };
-      }
-
-      if (q.includes('169.254') || q.includes('apipa') || q.includes('dhcp') || q.includes('no default gateway')) {
-        return {
-          severity: 'P1 CRITICAL',
-          title: 'DHCP Lease Exhaustion / APIPA Fallback',
-          rootCause: 'Endpoints fell back to APIPA (169.254.x.x) because the DHCP server (192.168.1.11) either ran out of free IPs in the scope or VLAN DHCP relay (ip helper-address) is failing.',
-          steps: [
-            'Check active DHCP lease utilization on 192.168.1.11 and reclaim expired/rogue leases.',
-            'Verify switch port VLAN assignment and confirm DHCP snooping is not blocking legitimate offers.',
-            'Force a fresh DHCP handshake on impacted workstations.'
-          ],
-          commands: [
-            { label: 'Release & Renew IPv4 Lease', cmd: 'ipconfig /release && ipconfig /renew' },
-            { label: 'Inspect Adapter & Gateway', cmd: 'ipconfig /all' },
-            { label: 'Check ARP Neighbor Table', cmd: 'arp -a' }
-          ],
-          prevention: 'Shorten lease times on high-churn VLANs (guest/gaming rigs) to 4–8 hours and set an 80% scope utilization alert.'
-        };
-      }
-
-      if (q.includes('switch') || q.includes('port down') || q.includes('sw-dist-02') || q.includes('link down') || q.includes('unreachable')) {
-        return {
-          severity: 'P1 CRITICAL',
-          title: 'Access Switch Uplink / Port Failure',
-          rootCause: 'Layer-2 link loss or err-disabled port on SW-DIST-02 (192.168.1.2), likely caused by a faulty patch cable, duplex mismatch, or STP/BPDU guard trigger.',
-          steps: [
-            'Inspect physical link LEDs and test/swap the Cat6 patch cable on the affected port.',
-            'Check switch interface status for err-disabled, CRC errors, or duplex mismatches.',
-            'Bounce the affected port cleanly and verify MAC table re-learning.'
-          ],
-          commands: [
-            { label: 'Check Switch Interface Errors (Cisco)', cmd: 'show interfaces status err-disabled' },
-            { label: 'Inspect Interface Counters', cmd: 'show interfaces GigabitEthernet0/1' },
-            { label: 'Reset Windows Network Stack', cmd: 'netsh winsock reset && netsh int ip reset' }
-          ],
-          prevention: 'Enable automated errdisable recovery for non-security causes and document trunk/uplink ports with redundant LACP links.'
-        };
-      }
-
-      return {
-        severity: 'P2 HIGH',
-        title: 'High Latency & Packet Loss Degradation',
-        rootCause: 'Intermittent packet drops and elevated RTT (>150 ms) point to WAN congestion, duplex/bufferbloat saturation on CORE-RTR-01, or Wi-Fi/cable interference.',
-        steps: [
-          'Run a continuous path trace to pinpoint whether drops begin at the local gateway (192.168.1.1) or ISP hop.',
-          'Check top bandwidth consumers (OS/game updates, backups) saturating the uplink.',
-          'Apply QoS prioritization for real-time enterprise/gaming traffic and throttle bulk downloads.'
-        ],
-        commands: [
-          { label: 'Trace Hop-by-Hop Latency', cmd: 'pathping -n 8.8.8.8' },
-          { label: 'Continuous Gateway Ping', cmd: 'ping -t 192.168.1.1' },
-          { label: 'Inspect Active TCP Connections', cmd: 'netstat -ano | findstr ESTABLISHED' }
-        ],
-        prevention: 'Schedule heavy PC/game updates during off-peak hours and enable SQM/QoS on the edge router.'
-      };
-    }
-
-    async function runGeminiDiagnostic(inputText) {
-      const prompt = `You are NetPulse AI, an expert enterprise Network & IT Incident Copilot. Analyze this network/IT incident or CLI output and respond ONLY with valid JSON (no markdown fences) matching this schema:
-{"severity":"P1 CRITICAL|P2 HIGH|P3 MEDIUM","title":"short title","rootCause":"concise technical root cause","steps":["step 1","step 2","step 3"],"commands":[{"label":"short label","cmd":"exact CLI command"}],"prevention":"one practical hardening tip"}
-
-Incident / Logs:
-${inputText}`;
-
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.25 }
-        })
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-      const parsed = JSON.parse(cleaned);
-      if (!parsed.title || !parsed.rootCause) throw new Error('Incomplete AI JSON');
-      return parsed;
-    }
-
-    function renderCopilotResult(result, sourceLabel) {
-      const out = document.getElementById('copilot-output');
-      if (!out) return;
-      const sevClass = result.severity.includes('P1')
-        ? 'bg-red-500/15 text-red-300 border-red-500/30'
-        : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
-
-      out.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
-          <span class="font-mono-code text-[10px] font-semibold px-2.5 py-1 rounded-full border ${sevClass}">${result.severity}</span>
-          <span class="font-mono-code text-[10px] text-cyan-400">${sourceLabel}</span>
-        </div>
-
-        <div>
-          <h3 class="text-sm font-bold text-white mb-1">${result.title}</h3>
-          <p class="text-xs text-slate-300 leading-relaxed">${result.rootCause}</p>
-        </div>
-
-        <div>
-          <div class="font-mono-code text-[10px] uppercase tracking-wider text-cyan-400 mb-2">Triage Steps</div>
-          <ol class="space-y-1.5 text-xs text-slate-300 list-decimal pl-4">
-            ${(result.steps || []).map(s => `<li>${s}</li>`).join('')}
-          </ol>
-        </div>
-
-        <div>
-          <div class="font-mono-code text-[10px] uppercase tracking-wider text-emerald-400 mb-2">Copy-Ready CLI Commands</div>
-          <div class="space-y-2">
-            ${(result.commands || []).map((c, idx) => `
-              <div class="rounded-xl bg-slate-900 border border-slate-800 p-2.5 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-[10px] text-slate-400 mb-0.5">${c.label}</div>
-                  <code class="font-mono-code text-[11px] text-cyan-300 break-all">${c.cmd}</code>
-                </div>
-                <button type="button" data-copy-cmd="${idx}" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-medium bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-slate-200 transition-colors">
-                  Copy
-                </button>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-
-        <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 text-[11px] text-emerald-200">
-          <strong class="text-emerald-300">Prevention:</strong> ${result.prevention}
-        </div>
-      `;
-
-      out.querySelectorAll('[data-copy-cmd]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const item = result.commands[Number(btn.dataset.copyCmd)];
-          if (item) copyText(item.cmd, `Copied: ${item.label}`);
-        });
-      });
-    }
-
-    async function handleRunCopilot(customText) {
-      const inputEl = document.getElementById('copilot-input');
-      const btnLabel = document.getElementById('run-copilot-label');
-      const text = (customText !== undefined ? customText : inputEl.value).trim();
-      if (!text) {
-        showToast('Paste a log or click a fault/node first!');
-        return;
-      }
-      if (customText !== undefined) inputEl.value = customText;
-
-      btnLabel.textContent = state.apiKey ? 'Querying Gemini AI...' : 'Analyzing Telemetry...';
-      try {
-        if (state.apiKey) {
-          const aiRes = await runGeminiDiagnostic(text);
-          renderCopilotResult(aiRes, 'GEMINI 2.0 FLASH · LIVE');
-          showToast('Gemini AI diagnosis complete!');
-        } else {
-          const localRes = runLocalDiagnostic(text);
-          renderCopilotResult(localRes, 'BUILT-IN AIOPS ENGINE');
-        }
-      } catch (err) {
-        console.warn('Gemini API fallback:', err);
-        const fallbackRes = runLocalDiagnostic(text);
-        renderCopilotResult(fallbackRes, 'FALLBACK ENGINE (API ERROR)');
-        showToast('API error — used built-in diagnostic engine');
-      } finally {
-        btnLabel.textContent = 'Analyze & Generate Fix Runbook';
-      }
-    }
-
-    // =========================================================================
-    // TELEMETRY, FAULT INJECTION & RENDERING
-    // =========================================================================
-    function renderFleet() {
-      const grid = document.getElementById('fleet-grid');
-      if (!grid) return;
-      grid.innerHTML = NODES.map(n => {
-        const badge = n.status === 'critical'
-          ? 'bg-red-500/15 text-red-300 border-red-500/30'
-          : n.status === 'degraded'
-            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
-        const dot = n.status === 'critical' ? 'bg-red-400' : n.status === 'degraded' ? 'bg-amber-400' : 'bg-emerald-400';
-        return `
-          <button type="button" data-node-id="${n.id}"
-                  class="text-left rounded-xl p-3.5 bg-slate-900/80 border border-slate-800 hover:border-cyan-500/50 transition-all">
-            <div class="flex items-center justify-between gap-2 mb-1.5">
-              <span class="font-mono-code text-xs font-semibold text-white">${n.id}</span>
-              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${badge}">
-                <span class="w-1.5 h-1.5 rounded-full ${dot}"></span>
-                ${n.status.toUpperCase()}
-              </span>
-            </div>
-            <div class="text-xs text-slate-300 font-medium">${n.name}</div>
-            <div class="flex items-center justify-between text-[11px] font-mono-code text-slate-400 mt-2 pt-2 border-t border-slate-800/80">
-              <span>${n.ip}</span>
-              <span>${n.latency}ms · ${n.loss.toFixed(1)}% loss</span>
-            </div>
-          </button>
-        `;
-      }).join('');
-    }
-
-    function renderIncidents() {
-      const list = document.getElementById('incident-list');
-      if (!list) return;
-      if (!state.incidents.length) {
-        list.innerHTML = `
-          <div class="rounded-xl border border-dashed border-slate-800 p-6 text-center text-xs text-slate-400">
-            No active or recent incidents. Use the <strong>Fault Injection Simulator</strong> above to test live triage.
-          </div>
-        `;
-        return;
-      }
-
-      list.innerHTML = state.incidents.map(inc => `
-        <div class="rounded-xl bg-slate-900/85 border ${inc.resolved ? 'border-slate-800 opacity-70' : 'border-red-500/30'} p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2 mb-1">
-              <span class="font-mono-code text-[10px] px-2 py-0.5 rounded-full ${inc.resolved ? 'bg-emerald-500/15 text-emerald-300' : 'bg-red-500/15 text-red-300'}">
-                ${inc.resolved ? 'RESOLVED' : inc.severity}
-              </span>
-              <span class="font-mono-code text-[11px] text-slate-400">${inc.nodeId}</span>
-              <span class="text-[11px] text-slate-500">${inc.timeStr}</span>
-            </div>
-            <div class="text-xs font-semibold text-slate-100">${inc.title}</div>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <button type="button" data-triage-inc="${inc.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25">Diagnose</button>
-            ${!inc.resolved ? `<button type="button" data-resolve-inc="${inc.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25">Resolve</button>` : ''}
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function updateKPIs() {
-      const healthyCount = NODES.filter(n => n.status === 'healthy').length;
-      const avgLat = Math.round(NODES.reduce((s, n) => s + n.latency, 0) / NODES.length);
-      const avgLoss = (NODES.reduce((s, n) => s + n.loss, 0) / NODES.length).toFixed(1);
-      const openInc = state.incidents.filter(i => !i.resolved).length;
-
-      const healthEl = document.getElementById('kpi-health');
-      healthEl.textContent = `${healthyCount} / ${NODES.length}`;
-      healthEl.className = `font-mono-code text-2xl font-bold ${healthyCount === NODES.length ? 'text-emerald-400' : 'text-red-400'}`;
-      document.getElementById('kpi-health-sub').textContent = `${Math.round((healthyCount / NODES.length) * 100)}% nodes operational`;
-      document.getElementById('kpi-latency').textContent = `${avgLat} ms`;
-      document.getElementById('kpi-loss').textContent = `${avgLoss}%`;
-      document.getElementById('kpi-incidents').textContent = String(openInc);
-
-      if (state.resolvedDurationsSec.length) {
-        const avgSec = Math.round(state.resolvedDurationsSec.reduce((a, b) => a + b, 0) / state.resolvedDurationsSec.length);
-        document.getElementById('kpi-mttr').textContent = `MTTR: ${avgSec}s`;
-      }
-      return { avgLat, avgLoss: Number(avgLoss) };
-    }
-
-    function pushTelemetryTick() {
-      NODES.forEach(n => {
-        if (n.status === 'healthy') {
-          n.latency = Math.max(3, Math.round(n.latency + (Math.random() - 0.5) * 4));
-          n.latency = Math.min(22, n.latency);
-          n.loss = Number((Math.random() * 0.2).toFixed(1));
-        } else if (n.status === 'degraded') {
-          n.latency = Math.round(145 + Math.random() * 95);
-          n.loss = Number((4 + Math.random() * 8).toFixed(1));
-        } else {
-          n.latency = Math.round(320 + Math.random() * 140);
-          n.loss = Number((35 + Math.random() * 45).toFixed(1));
-        }
-      });
-
-      const { avgLat, avgLoss } = updateKPIs();
-      renderFleet();
-
-      const nowStr = new Date().toLocaleTimeString([], { hour12: false, minute: '2-digit', second: '2-digit' });
-      state.chartLabels.push(nowStr);
-      state.latencySeries.push(avgLat);
-      state.lossSeries.push(avgLoss);
-      if (state.chartLabels.length > 18) {
-        state.chartLabels.shift();
-        state.latencySeries.shift();
-        state.lossSeries.shift();
-      }
-      if (state.chart) state.chart.update('none');
-      document.getElementById('chart-last-tick').textContent = `LAST TICK ${nowStr}`;
-    }
-
-    function injectFault(type) {
-      if (type === 'restore') {
-        NODES.forEach(n => { n.status = 'healthy'; n.latency = 10; n.loss = 0; });
-        state.incidents.forEach(i => {
-          if (!i.resolved) {
-            i.resolved = true;
-            state.resolvedDurationsSec.push(Math.max(1, Math.round((Date.now() - i.createdAt) / 1000)));
-          }
-        });
-        updateKPIs();
-        renderFleet();
-        renderIncidents();
-        showToast('All nodes restored to healthy state!');
-        return;
-      }
-
-      const map = {
-        dns: { nodeId: 'DNS-PRI-01', status: 'critical', severity: 'P1 CRITICAL', title: 'Internal DNS Outage (Port 53 Timeout)', log: SAMPLE_LOGS.dns },
-        latency: { nodeId: 'CORE-RTR-01', status: 'degraded', severity: 'P2 HIGH', title: 'WAN Gateway Latency Spike & Packet Drops', log: SAMPLE_LOGS.ping },
-        switch: { nodeId: 'SW-DIST-02', status: 'critical', severity: 'P1 CRITICAL', title: 'Switch Port Gi0/1 Err-Disabled / Link Down', log: 'SW-DIST-02 (192.168.1.2): %PM-4-ERR_DISABLE: link-flap error detected on Gi0/1, putting port in err-disable state.' },
-        dhcp: { nodeId: 'DHCP-SRV-01', status: 'degraded', severity: 'P1 CRITICAL', title: 'DHCP Scope Exhausted — Clients on 169.254.x.x', log: SAMPLE_LOGS.dhcp }
-      };
-      const f = map[type];
-      if (!f) return;
-
-      const node = NODES.find(n => n.id === f.nodeId);
-      if (node) node.status = f.status;
-
-      const inc = {
-        id: 'INC-' + Date.now().toString().slice(-4),
-        nodeId: f.nodeId,
-        severity: f.severity,
-        title: f.title,
-        log: f.log,
-        createdAt: Date.now(),
-        timeStr: new Date().toLocaleTimeString([], { hour12: false }),
-        resolved: false
-      };
-      state.incidents.unshift(inc);
-      pushTelemetryTick();
-      renderIncidents();
-      handleRunCopilot(f.log);
-    }
-
-    function initChart() {
-      const ctx = document.getElementById('telemetry-chart');
-      if (!ctx || !window.Chart) return;
-      state.chart = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: state.chartLabels,
-          datasets: [
-            {
-              label: 'Avg Latency (ms)',
-              data: state.latencySeries,
-              borderColor: '#06b6d4',
-              backgroundColor: 'rgba(6, 182, 212, 0.14)',
-              fill: true,
-              tension: 0.35,
-              pointRadius: 2
-            },
-            {
-              label: 'Packet Loss (%)',
-              data: state.lossSeries,
-              borderColor: '#f59e0b',
-              backgroundColor: 'rgba(245, 158, 11, 0.08)',
-              fill: false,
-              tension: 0.35,
-              pointRadius: 2,
-              yAxisID: 'y1'
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          interaction: { mode: 'index', intersect: false },
-          plugins: {
-            legend: { labels: { color: '#94a3b8', font: { size: 11 } } }
-          },
-          scales: {
-            x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.08)' } },
-            y: { beginAtZero: true, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.08)' } },
-            y1: { position: 'right', beginAtZero: true, max: 100, ticks: { color: '#f59e0b', font: { size: 10 } }, grid: { drawOnChartArea: false } }
-          }
-        }
-      });
-    }
-
-    // =========================================================================
-    // API KEY SETTINGS & EVENT WIRING
-    // =========================================================================
-    function syncApiBadge() {
-      const badge = document.getElementById('ai-mode-badge');
-      if (badge) badge.textContent = state.apiKey ? 'Gemini Live' : 'Built-in Engine';
-    }
-
-    function initApp() {
-      try {
-        state.apiKey = localStorage.getItem('netpulse_gemini_key') || '';
-      } catch (_) {}
-      syncApiBadge();
-
-      initChart();
-      for (let i = 0; i < 6; i++) pushTelemetryTick();
-      renderIncidents();
-
-      state.telemetryTimer = setInterval(() => {
-        if (state.streaming) pushTelemetryTick();
-      }, 2000);
-
-      // Stream pause/resume
-      document.getElementById('stream-toggle-btn').addEventListener('click', () => {
-        state.streaming = !state.streaming;
-        document.getElementById('stream-label').textContent = state.streaming ? 'Live Telemetry' : 'Stream Paused';
-        document.getElementById('stream-dot').classList.toggle('pulse-dot', state.streaming);
-      });
-
-      // Fault buttons
-      document.getElementById('fault-buttons').addEventListener('click', e => {
-        const btn = e.target.closest('[data-fault]');
-        if (btn) injectFault(btn.dataset.fault);
-      });
-
-      // Fleet node click -> inspect in Copilot
-      document.getElementById('fleet-grid').addEventListener('click', e => {
-        const btn = e.target.closest('[data-node-id]');
-        if (!btn) return;
-        const n = NODES.find(item => item.id === btn.dataset.nodeId);
-        if (!n) return;
-        const summary = `Node ${n.id} (${n.name}, ${n.ip}) status=${n.status.toUpperCase()}, latency=${n.latency}ms, packet_loss=${n.loss}%`;
-        handleRunCopilot(summary);
-      });
-
-      // Incident actions
-      document.getElementById('incident-list').addEventListener('click', e => {
-        const diagBtn = e.target.closest('[data-triage-inc]');
-        if (diagBtn) {
-          const inc = state.incidents.find(i => i.id === diagBtn.dataset.triageInc);
-          if (inc) handleRunCopilot(inc.log);
-          return;
-        }
-        const resBtn = e.target.closest('[data-resolve-inc]');
-        if (resBtn) {
-          const inc = state.incidents.find(i => i.id === resBtn.dataset.resolveInc);
-          if (inc && !inc.resolved) {
-            inc.resolved = true;
-            state.resolvedDurationsSec.push(Math.max(1, Math.round((Date.now() - inc.createdAt) / 1000)));
-            const node = NODES.find(n => n.id === inc.nodeId);
-            if (node) { node.status = 'healthy'; node.latency = 10; node.loss = 0; }
-            updateKPIs();
-            renderFleet();
-            renderIncidents();
-            showToast(`${inc.id} marked resolved!`);
-          }
-        }
-      });
-
-      document.getElementById('clear-resolved-btn').addEventListener('click', () => {
-        state.incidents = state.incidents.filter(i => !i.resolved);
-        renderIncidents();
-      });
-
-      // Copilot tabs & sample buttons
-      const tabLog = document.getElementById('tab-log-btn');
-      const tabQuick = document.getElementById('tab-quick-btn');
-      const sampleBar = document.getElementById('sample-logs-bar');
-      const copilotInput = document.getElementById('copilot-input');
-
-      tabLog.addEventListener('click', () => {
-        tabLog.className = 'py-2 rounded-lg bg-cyan-500 text-slate-950 font-semibold transition-colors';
-        tabQuick.className = 'py-2 rounded-lg text-slate-400 hover:text-slate-200 transition-colors';
-        sampleBar.classList.remove('hidden');
-        copilotInput.placeholder = 'Paste real ping, tracert, ipconfig, or switch logs...';
-      });
-      tabQuick.addEventListener('click', () => {
-        tabQuick.className = 'py-2 rounded-lg bg-cyan-500 text-slate-950 font-semibold transition-colors';
-        tabLog.className = 'py-2 rounded-lg text-slate-400 hover:text-slate-200 transition-colors';
-        sampleBar.classList.add('hidden');
-        copilotInput.placeholder = 'Describe the IT symptom in plain English (e.g., "PCs on floor 2 have no internet and show 169.254 IP")...';
-      });
-
-      sampleBar.addEventListener('click', e => {
-        const btn = e.target.closest('[data-sample]');
-        if (!btn) return;
-        copilotInput.value = SAMPLE_LOGS[btn.dataset.sample] || '';
-        handleRunCopilot();
-      });
-
-      document.getElementById('run-copilot-btn').addEventListener('click', () => handleRunCopilot());
-
-      // API Key Modal
-      const apiModal = document.getElementById('api-modal');
-      const keyInput = document.getElementById('gemini-key-input');
-      document.getElementById('api-settings-btn').addEventListener('click', () => {
-        keyInput.value = state.apiKey;
-        apiModal.classList.remove('hidden');
-      });
-      document.getElementById('api-modal-close').addEventListener('click', () => apiModal.classList.add('hidden'));
-      apiModal.addEventListener('click', e => { if (e.target.id === 'api-modal') apiModal.classList.add('hidden'); });
-
-      document.getElementById('save-key-btn').addEventListener('click', () => {
-        state.apiKey = keyInput.value.trim();
-        try { localStorage.setItem('netpulse_gemini_key', state.apiKey); } catch (_) {}
-        syncApiBadge();
-        apiModal.classList.add('hidden');
-        showToast(state.apiKey ? 'Gemini API key saved locally!' : 'Switched to Built-in Engine');
-      });
-
-      document.getElementById('clear-key-btn').addEventListener('click', () => {
-        state.apiKey = '';
-        keyInput.value = '';
-        try { localStorage.removeItem('netpulse_gemini_key'); } catch (_) {}
-        syncApiBadge();
-        apiModal.classList.add('hidden');
-        showToast('Using Built-in AIOps Engine');
-      });
-
-      // Export Post-Mortem Markdown
-      document.getElementById('export-report-btn').addEventListener('click', () => {
-        const lines = [
-          '# NetPulse AI — Incident Post-Mortem Report',
-          `Generated: ${new Date().toLocaleString()}`,
-          `Fleet Status: ${NODES.filter(n => n.status === 'healthy').length}/${NODES.length} Healthy`,
-          '',
-          '## Incidents',
-          ...(state.incidents.length
-            ? state.incidents.map(i => `- [${i.resolved ? 'RESOLVED' : i.severity}] ${i.nodeId}: ${i.title} (${i.timeStr})`)
-            : ['- No incidents logged in this session.'])
-        ];
-        copyText(lines.join('\n'), 'Post-mortem report copied as Markdown!');
-      });
-
-      if (window.lucide) lucide.createIcons();
-    }
-
-    window.addEventListener('DOMContentLoaded', initApp);
-  </script>
+  <!-- Modular ES6 Entrypoint (Zero Build Step, GitHub Pages Ready) -->
+  <script type="module" src="./js/main.js"></script>
 </body>
 </html>
