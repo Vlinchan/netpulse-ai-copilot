@@ -1,5 +1,5 @@
 // =========================================================================
-// js/main.js — Application Entrypoint & State Orchestration
+// js/main.js — Application Entrypoint, State & Closed-Loop Auto-Remediation
 // =========================================================================
 import { INITIAL_NODES, SAMPLE_LOGS, FAULT_SCENARIOS, STORAGE_KEY_API } from './config.js';
 import { runLocalDiagnostic, runGeminiDiagnostic } from './diagnostics.js';
@@ -15,9 +15,49 @@ const state = {
   resolvedDurationsSec: []
 };
 
+let refreshAllFn = null;
+
 function syncApiBadge() {
   const badge = document.getElementById('ai-mode-badge');
   if (badge) badge.textContent = state.apiKey ? 'Gemini Live' : 'Built-in Engine';
+}
+
+function applyRemediationToFleet(result, method) {
+  const targetId = result.targetNodeId;
+  let healed = false;
+
+  nodes.forEach(n => {
+    if (n.id === targetId || n.status !== 'healthy') {
+      if (!targetId || n.id === targetId) {
+        n.status = 'healthy';
+        n.latency = 8;
+        n.loss = 0;
+        healed = true;
+      }
+    }
+  });
+
+  if (!healed) {
+    nodes.forEach(n => {
+      if (n.status !== 'healthy') {
+        n.status = 'healthy';
+        n.latency = 10;
+        n.loss = 0;
+      }
+    });
+  }
+
+  state.incidents.forEach(inc => {
+    if (!inc.resolved && (!targetId || inc.nodeId === targetId)) {
+      inc.resolved = true;
+      inc.fixUsed = method.name;
+      state.resolvedDurationsSec.push(Math.max(1, Math.round((Date.now() - inc.createdAt) / 1000)));
+    }
+  });
+
+  if (refreshAllFn) refreshAllFn();
+  renderIncidents(state.incidents);
+  showToast(`Fixed using ${method.name}!`);
 }
 
 async function runCopilot(customText) {
@@ -30,18 +70,18 @@ async function runCopilot(customText) {
   }
   if (customText !== undefined) inputEl.value = customText;
 
-  btnLabel.textContent = state.apiKey ? 'Querying Gemini AI...' : 'Analyzing Telemetry...';
+  btnLabel.textContent = state.apiKey ? 'Querying Gemini AI...' : 'Analyzing & Building Fix Options...';
   try {
     if (state.apiKey) {
       const aiRes = await runGeminiDiagnostic(text, state.apiKey);
-      renderCopilotResult(aiRes, 'GEMINI 2.0 FLASH · LIVE');
-      showToast('Gemini AI diagnosis complete!');
+      renderCopilotResult(aiRes, 'GEMINI 2.0 FLASH · LIVE', applyRemediationToFleet);
+      showToast('Gemini AI fix options ready!');
     } else {
-      renderCopilotResult(runLocalDiagnostic(text), 'BUILT-IN AIOPS ENGINE');
+      renderCopilotResult(runLocalDiagnostic(text), 'BUILT-IN AIOPS ENGINE', applyRemediationToFleet);
     }
   } catch (err) {
     console.warn('Gemini fallback:', err);
-    renderCopilotResult(runLocalDiagnostic(text), 'FALLBACK ENGINE (API ERROR)');
+    renderCopilotResult(runLocalDiagnostic(text), 'FALLBACK ENGINE (API ERROR)', applyRemediationToFleet);
     showToast('API error — used built-in engine');
   } finally {
     btnLabel.textContent = 'Analyze & Generate Fix Runbook';
@@ -60,19 +100,19 @@ window.addEventListener('DOMContentLoaded', () => {
   const telemetry = createTelemetryEngine('telemetry-chart', nodes);
   createTopologyMap('topology-canvas', 'topology-wrap', nodes, inspectNode);
 
-  function refreshAll() {
+  refreshAllFn = () => {
     const { timeLabel } = telemetry.tick();
     renderKPIs(nodes, state.incidents, state.resolvedDurationsSec);
     renderFleet(nodes);
     const tickEl = document.getElementById('chart-last-tick');
     if (tickEl) tickEl.textContent = `LAST TICK ${timeLabel}`;
-  }
+  };
 
-  for (let i = 0; i < 6; i++) refreshAll();
+  for (let i = 0; i < 6; i++) refreshAllFn();
   renderIncidents(state.incidents);
 
   setInterval(() => {
-    if (state.streaming) refreshAll();
+    if (state.streaming) refreshAllFn();
   }, 2000);
 
   // Stream Pause/Resume
@@ -93,11 +133,11 @@ window.addEventListener('DOMContentLoaded', () => {
       state.incidents.forEach(i => {
         if (!i.resolved) {
           i.resolved = true;
+          i.fixUsed = 'Manual Fleet Restore';
           state.resolvedDurationsSec.push(Math.max(1, Math.round((Date.now() - i.createdAt) / 1000)));
         }
       });
-      renderKPIs(nodes, state.incidents, state.resolvedDurationsSec);
-      renderFleet(nodes);
+      refreshAllFn();
       renderIncidents(state.incidents);
       showToast('All nodes restored to healthy!');
       return;
@@ -118,7 +158,7 @@ window.addEventListener('DOMContentLoaded', () => {
       timeStr: new Date().toLocaleTimeString([], { hour12: false }),
       resolved: false
     });
-    refreshAll();
+    refreshAllFn();
     renderIncidents(state.incidents);
     runCopilot(f.log);
   });
@@ -144,11 +184,11 @@ window.addEventListener('DOMContentLoaded', () => {
       const inc = state.incidents.find(i => i.id === resBtn.dataset.resolveInc);
       if (inc && !inc.resolved) {
         inc.resolved = true;
+        inc.fixUsed = 'Manual Resolution';
         state.resolvedDurationsSec.push(Math.max(1, Math.round((Date.now() - inc.createdAt) / 1000)));
         const node = nodes.find(n => n.id === inc.nodeId);
         if (node) { node.status = 'healthy'; node.latency = 10; node.loss = 0; }
-        renderKPIs(nodes, state.incidents, state.resolvedDurationsSec);
-        renderFleet(nodes);
+        refreshAllFn();
         renderIncidents(state.incidents);
         showToast(`${inc.id} marked resolved!`);
       }
@@ -226,7 +266,7 @@ window.addEventListener('DOMContentLoaded', () => {
       '',
       '## Incidents',
       ...(state.incidents.length
-        ? state.incidents.map(i => `- [${i.resolved ? 'RESOLVED' : i.severity}] ${i.nodeId}: ${i.title} (${i.timeStr})`)
+        ? state.incidents.map(i => `- [${i.resolved ? 'RESOLVED' : i.severity}] ${i.nodeId}: ${i.title} (${i.timeStr})${i.fixUsed ? ' — ' + i.fixUsed : ''}`)
         : ['- No incidents logged in this session.'])
     ];
     copyText(lines.join('\n'), 'Post-mortem report copied as Markdown!');

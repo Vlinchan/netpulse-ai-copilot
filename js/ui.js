@@ -1,5 +1,5 @@
 // =========================================================================
-// js/ui.js — DOM Renderers, Clipboard, Toast & Copilot Output View
+// js/ui.js — DOM Renderers, Clipboard, Toast & Interactive Remediation View
 // =========================================================================
 
 let toastTimer = null;
@@ -73,14 +73,14 @@ export function renderIncidents(incidents) {
   if (!incidents.length) {
     list.innerHTML = `
       <div class="rounded-xl border border-dashed border-slate-800 p-6 text-center text-xs text-slate-400">
-        No active or recent incidents. Use the <strong>Fault Injection Simulator</strong> above to test live triage.
+        No active or recent incidents. Use the <strong>Fault Injection Simulator</strong> above to test live triage &amp; auto-remediation.
       </div>
     `;
     return;
   }
 
   list.innerHTML = incidents.map(inc => `
-    <div class="rounded-xl bg-slate-900/85 border ${inc.resolved ? 'border-slate-800 opacity-70' : 'border-red-500/30'} p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="rounded-xl bg-slate-900/85 border ${inc.resolved ? 'border-slate-800 opacity-75' : 'border-red-500/30'} p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2 mb-1">
           <span class="font-mono-code text-[10px] px-2 py-0.5 rounded-full ${inc.resolved ? 'bg-emerald-500/15 text-emerald-300' : 'bg-red-500/15 text-red-300'}">
@@ -90,9 +90,10 @@ export function renderIncidents(incidents) {
           <span class="text-[11px] text-slate-500">${inc.timeStr}</span>
         </div>
         <div class="text-xs font-semibold text-slate-100">${inc.title}</div>
+        ${inc.fixUsed ? `<div class="text-[10px] text-emerald-400 mt-0.5">Fixed via: ${inc.fixUsed}</div>` : ''}
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <button type="button" data-triage-inc="${inc.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25">Diagnose</button>
+        <button type="button" data-triage-inc="${inc.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25">Fix Options</button>
         ${!inc.resolved ? `<button type="button" data-resolve-inc="${inc.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25">Resolve</button>` : ''}
       </div>
     </div>
@@ -119,12 +120,14 @@ export function renderKPIs(nodes, incidents, resolvedDurationsSec) {
   }
 }
 
-export function renderCopilotResult(result, sourceLabel) {
+export function renderCopilotResult(result, sourceLabel, onApplyMethod) {
   const out = document.getElementById('copilot-output');
   if (!out) return;
   const sevClass = result.severity.includes('P1')
     ? 'bg-red-500/15 text-red-300 border-red-500/30'
     : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+
+  const methods = result.remediationMethods || [];
 
   out.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
@@ -138,27 +141,43 @@ export function renderCopilotResult(result, sourceLabel) {
     </div>
 
     <div>
-      <div class="font-mono-code text-[10px] uppercase tracking-wider text-cyan-400 mb-2">Triage Steps</div>
-      <ol class="space-y-1.5 text-xs text-slate-300 list-decimal pl-4">
-        ${(result.steps || []).map(s => `<li>${s}</li>`).join('')}
-      </ol>
-    </div>
-
-    <div>
-      <div class="font-mono-code text-[10px] uppercase tracking-wider text-emerald-400 mb-2">Copy-Ready CLI Commands</div>
-      <div class="space-y-2">
-        ${(result.commands || []).map((c, idx) => `
-          <div class="rounded-xl bg-slate-900 border border-slate-800 p-2.5 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-[10px] text-slate-400 mb-0.5">${c.label}</div>
-              <code class="font-mono-code text-[11px] text-cyan-300 break-all">${c.cmd}</code>
+      <div class="flex items-center justify-between mb-2">
+        <span class="font-mono-code text-[10px] uppercase tracking-wider text-emerald-400">Choose a Fix Method (${methods.length} Options)</span>
+        <span class="text-[10px] text-slate-400">Click Apply to execute live</span>
+      </div>
+      <div class="space-y-2.5">
+        ${methods.map((m, idx) => `
+          <div class="rounded-xl bg-slate-900/95 border border-slate-800 hover:border-cyan-500/40 p-3 space-y-2 transition-colors">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span class="text-xs font-semibold text-white">${m.name}</span>
+              <span class="font-mono-code text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">${m.badge} · ${m.eta || '~10s'}</span>
             </div>
-            <button type="button" data-copy-cmd="${idx}" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-medium bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-slate-200 transition-colors">
-              Copy
-            </button>
+            <p class="text-[11px] text-slate-400 leading-relaxed">${m.description}</p>
+            <div class="rounded-lg bg-slate-950 border border-slate-800/90 px-2.5 py-2 font-mono-code text-[10px] text-cyan-300 break-all">
+              ${m.cmd}
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button type="button" data-copy-method="${idx}"
+                      class="px-2.5 py-1.5 rounded-lg text-[10px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors">
+                Copy Command
+              </button>
+              <button type="button" data-apply-method="${idx}"
+                      class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors">
+                Apply &amp; Fix Now
+              </button>
+            </div>
           </div>
         `).join('')}
       </div>
+    </div>
+
+    <!-- Live Remediation Terminal (appears when user clicks Apply & Fix Now) -->
+    <div id="remediation-terminal" class="hidden rounded-xl bg-black/90 border border-emerald-500/40 p-3 space-y-2">
+      <div class="flex items-center justify-between text-[10px] font-mono-code text-emerald-400">
+        <span>LIVE REMEDIATION TERMINAL</span>
+        <span id="rem-status">RUNNING...</span>
+      </div>
+      <pre id="rem-log" class="font-mono-code text-[11px] text-slate-200 whitespace-pre-wrap leading-relaxed"></pre>
     </div>
 
     <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 text-[11px] text-emerald-200">
@@ -166,10 +185,41 @@ export function renderCopilotResult(result, sourceLabel) {
     </div>
   `;
 
-  out.querySelectorAll('[data-copy-cmd]').forEach(btn => {
+  out.querySelectorAll('[data-copy-method]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const item = result.commands[Number(btn.dataset.copyCmd)];
-      if (item) copyText(item.cmd, `Copied: ${item.label}`);
+      const m = methods[Number(btn.dataset.copyMethod)];
+      if (m) copyText(m.cmd, `Copied: ${m.name}`);
+    });
+  });
+
+  out.querySelectorAll('[data-apply-method]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const m = methods[Number(btn.dataset.applyMethod)];
+      if (!m) return;
+      const term = document.getElementById('remediation-terminal');
+      const logEl = document.getElementById('rem-log');
+      const statusEl = document.getElementById('rem-status');
+      if (!term || !logEl || !statusEl) return;
+
+      term.classList.remove('hidden');
+      logEl.textContent = '';
+      statusEl.textContent = 'EXECUTING...';
+      statusEl.className = 'text-amber-400';
+
+      const lines = m.execLog && m.execLog.length
+        ? m.execLog
+        : [`> Executing: ${m.cmd}`, '> Verifying node health & latency...', '> Remediation verified OK.'];
+
+      lines.forEach((line, stepIdx) => {
+        setTimeout(() => {
+          logEl.textContent += (stepIdx > 0 ? '\n' : '') + line;
+          if (stepIdx === lines.length - 1) {
+            statusEl.textContent = 'FIXED & VERIFIED';
+            statusEl.className = 'text-emerald-400 font-semibold';
+            if (onApplyMethod) onApplyMethod(result, m);
+          }
+        }, stepIdx * 320);
+      });
     });
   });
 }
